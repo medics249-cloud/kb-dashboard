@@ -486,7 +486,11 @@ function keyHeader(hdr){
 function bisectLE(arr,x){let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m]<=x){r=m;lo=m+1}else hi=m-1}return r}
 
 /* ---------- derive ---------- */
+const BACKFILL={'화성 만세구':'화성','화성 효행구':'화성','화성 병점구':'화성','화성 동탄구':'화성','부천 원미구':'부천','부천 소사구':'부천','부천 오정구':'부천'};
+let FILLED={};
+function fillNote(k){ const f=(FILLED.sale&&FILLED.sale[k])||(FILLED.jeonse&&FILLED.jeonse[k])||(FILLED.buyer&&FILLED.buyer[k]); return f?`${f.from} 이전은 ${f.par} 전체 값으로 채움`:''; }
 function derive(){
+  FILLED={};
   REG=DATA.regions; DV={};
   const keys=REG.map(r=>r.k);
   LEAF=new Set(REG.filter(r=>r.g!=='권역'&&!PROV.includes(r.k)&&!keys.some(o=>o!==r.k&&o.startsWith(r.k+' '))).map(r=>r.k));
@@ -496,6 +500,11 @@ function derive(){
     for(const k in src.v){
       const a=src.v[k]; const arr=new Float64Array(dates.length).fill(NaN);
       for(let i=0;i<dates.length;i++){const x=a[i]; if(x!=null&&isFinite(x)) arr[i]=x;}
+      // 구 단위 발표가 시작되기 전 주는 시 전체 값으로 채움 (예: 화성 동탄구 ← 화성)
+      const par=BACKFILL[k], pa=par&&src.v[par];
+      if(pa){ let f=0; while(f<arr.length&&isNaN(arr[f])) f++;
+        if(f>0&&f<arr.length){ for(let i=0;i<f;i++){ const x=pa[i]; if(x!=null&&isFinite(x)) arr[i]=x; }
+          (FILLED[m]=FILLED[m]||{})[k]={from:dates[f],par}; } }
       v[k]=arr;
       if(MET[m].kind==='chg'){
         const ix=new Float64Array(dates.length).fill(NaN); let cur=NaN;
@@ -1155,7 +1164,7 @@ function renderOne(){
   if(!DATA) return;
   if(!REG.some(r=>r.k===S.regOne)) S.regOne='서울';
   renderRegList();
-  const k=S.regOne; $('#regTitle').textContent=k+' · 매매·전세';
+  const k=S.regOne; $('#regTitle').textContent=k+' · 매매·전세'+(fillNote(k)?' ('+fillNote(k)+')':'');
   $('#regToCmp').textContent=S.sel.includes(k)?'비교에서 빼기':'비교에 추가';
   if(!oneChart){ oneChart=echarts.init($('#regChart'));
     let tm=null;
@@ -1304,7 +1313,7 @@ function showTip(p,e){
     } else if(dv.v[k]){ const a=dv.v[k];
       rows=`<div class="row"><span>${dv.dates[i2]}</span><span class="num">${fmt0(a[i2],1)}</span></div><div class="row"><span>${dv.dates[i1]}</span><span class="num">${fmt0(a[i1],1)}</span></div><div class="row"><span>변화</span><span class="num">${fmt(a[i2]-a[i1],1)}pt</span></div>`;
     } else rows='<div class="note">이 지표 값이 없어요</div>';
-    tip.innerHTML=`<b>${k}</b>${rows}<div class="note" style="margin-top:4px">${S.sel.includes(k)?'클릭하면 비교에서 빠져요':'클릭하면 비교에 추가'}</div>`;
+    tip.innerHTML=`<b>${k}</b>${rows}${fillNote(k)?`<div class="note">${fillNote(k)}</div>`:''}<div class="note" style="margin-top:4px">${S.sel.includes(k)?'클릭하면 비교에서 빠져요':'클릭하면 비교에 추가'}</div>`;
   }
   tip.hidden=false;
   const x=Math.min(e.clientX+14,innerWidth-210), y=Math.min(e.clientY+14,innerHeight-130); tip.style.left=x+'px'; tip.style.top=y+'px';
